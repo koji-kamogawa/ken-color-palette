@@ -1,140 +1,196 @@
 import streamlit as st
 import colorsys
+import re
 
-def rgb_to_hsl(r, g, b):
-    r_norm = r / 255.0
-    g_norm = g / 255.0
-    b_norm = b / 255.0
-    h, l, s = colorsys.rgb_to_hls(r_norm, g_norm, b_norm)
-    return h, s, l
+st.set_page_config(
+    page_title="カラーレットツール",
+    page_icon="🎨",
+    layout="centered",
+    initial_sidebar_state="collapsed"
+)
 
-def hsl_to_rgb(h, s, l):
-    r, g, b = colorsys.hls_to_rgb(h, l, s)
-    return round(r * 255), round(g * 255), round(b * 255)
+st.markdown("""
+<style>
+    .block-container { padding-top: 1.2rem; padding-bottom: 1.2rem; }
+    .stTextInput label { font-size: 0.85rem; }
+    .color-swatch { display: inline-block; border-radius: 6px; border: 1px solid #555; margin: 3px; }
+    .group-label { font-size: 0.95rem; color: #aaa; margin-bottom: 6px; font-weight: 500; letter-spacing: 0.3px; }
+    .input-row { margin-bottom: 0.6rem; }
+    hr { margin: 0.6rem 0; opacity: 0.4; }
+    .tip-text { font-size: 1.05rem; color: #bbb; margin-bottom: 0.6rem; line-height: 1.5; }
+    .stAlert > div { font-size: 0.95rem; }
+    .color-code-text { font-size: 0.8rem; font-family: monospace; }
+    /* Compact layout: reduce spacing around buttons */
+    .compact-row { margin-bottom: 0.2rem; }
+    .compact-column .stButton { margin-bottom: 0; padding: 0; }
+    .compact-column div[data-testid="column"] { padding: 0 2px; }
+    .adjust-label { font-weight: 600; font-size: 0.95rem; line-height: 2.5; margin-right: 4px; }
+</style>
+""", unsafe_allow_html=True)
 
-def complementary_color(r, g, b):
-    h, s, l = rgb_to_hsl(r, g, b)
-    h_new = (h + 0.5) % 1.0
-    return hsl_to_rgb(h_new, s, l)
+def hex_to_rgb(hex_code):
+    hex_code = hex_code.lstrip('#')
+    if len(hex_code) != 6:
+        return None
+    try:
+        r = int(hex_code[0:2], 16)
+        g = int(hex_code[2:4], 16)
+        b = int(hex_code[4:6], 16)
+        return (r, g, b)
+    except ValueError:
+        return None
 
-def format_color_info(r, g, b, label):
-    hex_color = f"#{r:02x}{g:02x}{b:02x}"
-    box_html = f"""
-    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-        <div style="background-color: {hex_color}; width: 36px; height: 36px; border-radius: 6px; border: 1px solid #ccc; flex-shrink: 0;"></div>
-        <div style="font-size: 0.8rem;">
-            <strong>{label}</strong><br>
-            RGB: {r}, {g}, {b}<br>
-            HEX: {hex_color}
-        </div>
-    </div>
-    """
-    return box_html
+def rgb_to_hex(r, g, b):
+    return f"#{r:02x}{g:02x}{b:02x}"
 
-# Trivia for each color by category and index
-COLOR_TRIVIA = {
-    "ノーマル": [
-        "ビジネスシーンで信頼感を与える落ち着いた赤。アクセントに使うと効果的。",
-        "親しみやすさと活力を表現。タイトルや強調に適している。",
-        "注意を引く黄色。明るすぎないので背景色としても使いやすい。",
-        "安定と成長を象徴。グラフの増加傾向を表すのに最適。",
-        "クールな印象の青。企業の信頼性を高める配色に。",
-        "知的でプロフェッショナルな雰囲気。見出しや枠線に。",
-        "高級感と創造性を演出。ポイントカラーとして使うと洗練される。",
-        "女性的な印象を与える赤紫。柔らかいアクセントに。",
-        "冷静でバランスの取れた色。データの比較表示に。",
-        "ニュートラルでどんな色とも調和。文字色や背景に万能。",
-        "温かみのある茶色。自然や伝統を感じさせる。",
-        "落ち着いた緑。安全や環境を連想させる。"
-    ],
-    "ビビッド": [
-        "最も強い赤。緊急性や情熱を伝えたいときに。多用注意。",
-        "元気で陽気なオレンジ。クリエイティブな場面に。",
-        "最も明るい黄色。視線を集めたい場所に最適。",
-        "鮮やかな緑で生命力を表現。環境関連の資料に。",
-        "クリアなシアン。爽快感や清潔感を演出。",
-        "強い青でプロフェッショナル。ただし暗い背景では注意。",
-        "インパクトのあるマゼンタ。ポップな印象に。",
-        "鮮やかなピンク。女性向け商品やイベントに。",
-        "明るい黄緑。フレッシュなイメージを与える。",
-        "鮮やかな青。テクノロジーや未来を連想。",
-        "強烈な紫。特別感や高級感を強調したいときに。",
-        "柔らかいピンク。可愛らしさや優しさを表現。"
-    ],
-    "ハーフトーン": [
-        "優しいピンク。赤ちゃんや恋愛テーマにぴったり。",
-        "暖かみのあるピーチ。親しみやすい印象に。",
-        "淡いレモンイエロー。明るく楽しい雰囲気に。",
-        "柔らかな緑。自然でリラックスした印象。",
-        "爽やかなライトブルー。清涼感や透明感を演出。",
-        "ラベンダー色。優雅でロマンチックなシーンに。",
-        "淡いマゼンタ。甘すぎないアクセントとして。",
-        "ベージュ系の肌色。温かみのある背景色に。",
-        "ペールティール。北欧テイストなどにも合う。",
-        "淡いゴールド。高級感を抑えめに演出。",
-        "落ち着いたモーブ。大人っぽい中間色。",
-        "グレイッシュな青紫。シックでモダンな印象。"
-    ]
-}
+def rgb_to_hsv(r, g, b):
+    return colorsys.rgb_to_hsv(r/255.0, g/255.0, b/255.0)
 
-def display_colors(colors, category_name):
-    cols = st.columns(4)
-    trivia_list = COLOR_TRIVIA.get(category_name, [""]*12)
-    for idx, (r, g, b) in enumerate(colors):
-        with cols[idx % 4]:
-            cr, cg, cb = complementary_color(r, g, b)
-            original_html = format_color_info(r, g, b, "元の色")
-            complement_html = format_color_info(cr, cg, cb, "補色")
-            trivia = trivia_list[idx] if idx < len(trivia_list) else ""
-            trivia_html = f"""
-            <div style="font-size: 0.75rem; color: #555; margin-top: 4px; border-left: 3px solid #aaa; padding-left: 6px;">
-                💡 {trivia}
-            </div>
-            """
-            st.html(original_html + complement_html + trivia_html)
+def hsv_to_rgb(h, s, v):
+    r, g, b = colorsys.hsv_to_rgb(h, s, v)
+    return (int(r*255), int(g*255), int(b*255))
 
-def main():
-    st.set_page_config(page_title="パワーポイント向けカラーコーディネーター", layout="wide")
-    st.title("🎨 パワーポイント色使いデザイン カラーコーディネーター")
-    st.markdown("3種類のカラーパレット（各12色）とその補色を表示します。各色のうんちくもご覧ください。")
+def rotate_hue(h, degrees):
+    return (h + degrees/360.0) % 1.0
 
-    tab1, tab2, tab3 = st.tabs(["ノーマル", "ビビッド", "ハーフトーン"])
+def generate_color_group(hex_code, offsets, label):
+    rgb = hex_to_rgb(hex_code)
+    if rgb is None:
+        return []
+    h, s, v = rgb_to_hsv(*rgb)
+    colors = []
+    for offset in offsets:
+        new_h = rotate_hue(h, offset)
+        new_rgb = hsv_to_rgb(new_h, s, v)
+        new_hex = rgb_to_hex(*new_rgb)
+        colors.append(new_hex)
+    return colors
 
-    with tab1:
-        st.header("ノーマル（落ち着いたベーシックカラー）")
-        st.caption("ビジネス資料やフォーマルな場面に適した12色")
-        display_colors(NORMAL_COLORS, "ノーマル")
+def generate_color_group_from_hsv(h, s, v, offsets):
+    """Generate color hexes from HSV, applying hue offsets."""
+    colors = []
+    for offset in offsets:
+        new_h = rotate_hue(h, offset)
+        new_rgb = hsv_to_rgb(new_h, s, v)
+        new_hex = rgb_to_hex(*new_rgb)
+        colors.append(new_hex)
+    return colors
 
-    with tab2:
-        st.header("ビビッド（鮮やかなハイコントラスト）")
-        st.caption("プレゼンテーションで注目を集めたい時に適した12色")
-        display_colors(VIVID_COLORS, "ビビッド")
+def snap_to_options(value, options):
+    """Snap value to the nearest option."""
+    return min(options, key=lambda x: abs(x - value))
 
-    with tab3:
-        st.header("ハーフトーン（パステル・中間色）")
-        st.caption("優しい印象や洗練されたデザインに適した12色")
-        display_colors(HALFTONE_COLORS, "ハーフトーン")
+def display_palette(hex_input, key_prefix):
+    """Display color palette for a single hex input. key_prefix is used to ensure unique markdown/anchor."""
+    if not re.fullmatch(r'#[0-9a-fA-F]{6}', hex_input):
+        return
+    st.markdown(f'<div class="group-label">入力色 {key_prefix}</div>', unsafe_allow_html=True)
+    cols = st.columns([1, 4])
+    with cols[0]:
+        swatch = f'<div class="color-swatch" style="background-color:{hex_input}; width:100px; height:100px;"></div>'
+        st.markdown(f'{swatch} <span class="color-code-text" style="font-size:0.9rem;">{hex_input}</span>', unsafe_allow_html=True)
+    st.markdown("<hr style='margin:0.8rem 0;'>", unsafe_allow_html=True)
+    col1, col2, col3 = st.columns(3)
+    analogous = generate_color_group(hex_input, [30, -30], "類似色")
+    with col1:
+        st.markdown('<div class="group-label">類似色 (±30°)</div>', unsafe_allow_html=True)
+        a_cols = st.columns(2)
+        for i, ac in enumerate(a_cols):
+            with ac:
+                swatch = f'<div class="color-swatch" style="background-color:{analogous[i]}; width:65px; height:65px;"></div>'
+                st.markdown(f'{swatch}<br><span class="color-code-text" style="font-size:0.85rem;">{analogous[i]}</span>', unsafe_allow_html=True)
+    opposite = generate_color_group(hex_input, [180], "反対色")
+    with col2:
+        st.markdown('<div class="group-label">反対色 (補色 180°)</div>', unsafe_allow_html=True)
+        swatch = f'<div class="color-swatch" style="background-color:{opposite[0]}; width:75px; height:75px;"></div>'
+        st.markdown(f'{swatch}<br><span class="color-code-text" style="font-size:0.85rem;">{opposite[0]}</span>', unsafe_allow_html=True)
+    split = generate_color_group(hex_input, [150, 210], "補色(スプリット)")
+    with col3:
+        st.markdown('<div class="group-label">補色 (スプリットコンプリメンタリ ±150°±210°)</div>', unsafe_allow_html=True)
+        s_cols = st.columns(2)
+        for i, sc in enumerate(s_cols):
+            with sc:
+                swatch = f'<div class="color-swatch" style="background-color:{split[i]}; width:65px; height:65px;"></div>'
+                st.markdown(f'{swatch}<br><span class="color-code-text" style="font-size:0.85rem;">{split[i]}</span>', unsafe_allow_html=True)
 
-    st.markdown("---")
-    st.info("各色のRGB値と16進数値を参考に、PowerPointのカスタムカラーとして設定してください。補色は色相環で正反対の色です。")
+# 使い方アドバイス
+st.markdown("<div class='tip-text'>💡 <b>使い方:</b> 類似色(±30°)で統一感、反対色(180°)で強調、スプリットコンプリメンタリ(±150°±210°)でバランスの良い配色に</div>", unsafe_allow_html=True)
 
-NORMAL_COLORS = [
-    (192, 0, 0), (255, 102, 0), (255, 204, 0), (0, 128, 0),
-    (0, 102, 204), (51, 51, 153), (102, 0, 153), (153, 51, 102),
-    (0, 153, 153), (102, 102, 102), (153, 102, 51), (51, 102, 51)
-]
+# UI
+st.markdown("### 🎨 カラーレット (5色入力)")
 
-VIVID_COLORS = [
-    (255, 0, 0), (255, 128, 0), (255, 255, 0), (0, 255, 0),
-    (0, 255, 255), (0, 0, 255), (255, 0, 255), (255, 0, 128),
-    (128, 255, 0), (0, 128, 255), (128, 0, 255), (255, 128, 128)
-]
+input_defaults = ["#FF5733", "#33FF57", "#3357FF", "#FF33A1", "#FFD733"]
 
-HALFTONE_COLORS = [
-    (255, 182, 193), (255, 218, 185), (255, 255, 153), (173, 255, 173),
-    (173, 216, 230), (221, 160, 221), (255, 182, 255), (255, 228, 196),
-    (176, 224, 230), (240, 230, 140), (188, 143, 143), (169, 169, 169)
-]
-
-if __name__ == "__main__":
-    main()
+for i in range(5):
+    cols = st.columns([2.5, 1.2, 2.5, 1.2, 2.5])
+    with cols[0]:
+        hex_input = st.text_input(
+            f"色 {i+1}",
+            value=input_defaults[i],
+            max_chars=7,
+            placeholder="#RRGGBB",
+            key=f"hex_input_{i}"
+        )
+    if hex_input and len(hex_input) > 0:
+        if re.fullmatch(r'#[0-9a-fA-F]{6}', hex_input):
+            rgb = hex_to_rgb(hex_input)
+            h, s, v = rgb_to_hsv(*rgb)
+            # Adjustments: Saturation and Value only (no hue offset) - always visible
+            # 調整ラベルとボタンを1行に横並び
+            adj_row = st.columns([1., 1., 1., 1., 1., 1.])
+            with adj_row[0]:
+                st.markdown('<div class="adjust-label">調整</div>', unsafe_allow_html=True)
+            # ボタン：リセット, 彩度（-20%, -40%）, 明度（-20%, -40%）
+            with adj_row[1]:
+                if st.button("リセット", key=f"reset_btn_{i}"):
+                    st.session_state[f"sat_factor_{i}"] = 1.0
+                    st.session_state[f"val_factor_{i}"] = 1.0
+            with adj_row[2]:
+                if st.button("彩度-20%", key=f"val20_btn_{i}"):
+                    st.session_state[f"val_factor_{i}"] = 0.8
+            with adj_row[3]:
+                if st.button("彩度-40%", key=f"val40_btn_{i}"):
+                    st.session_state[f"val_factor_{i}"] = 0.6
+            with adj_row[4]:
+                if st.button("明度-20%", key=f"sat20_btn_{i}"):
+                    st.session_state[f"sat_factor_{i}"] = 0.8
+            with adj_row[5]:
+                if st.button("明度-40%", key=f"sat40_btn_{i}"):
+                    st.session_state[f"sat_factor_{i}"] = 0.6
+            sat_factor = st.session_state.get(f"sat_factor_{i}", 1.0)
+            val_factor = st.session_state.get(f"val_factor_{i}", 1.0)
+            # Apply adjustments (no hue offset)
+            adj_h = h
+            adj_s = min(1.0, max(0.0, s * sat_factor))
+            adj_v = min(1.0, max(0.0, v * val_factor))
+            adj_hex = rgb_to_hex(*hsv_to_rgb(adj_h, adj_s, adj_v))
+            # Display using adjusted color
+            with cols[1]:
+                st.markdown('<div class="group-label" style="font-size:0.85rem;">調整色</div>', unsafe_allow_html=True)
+                swatch = f'<div class="color-swatch" style="background-color:{adj_hex}; width:42px; height:42px;"></div>'
+                st.markdown(f'{swatch}<br><span class="color-code-text" style="font-size:0.8rem;">{adj_hex}</span>', unsafe_allow_html=True)
+            analogous = generate_color_group_from_hsv(adj_h, adj_s, adj_v, [30, -30])
+            with cols[2]:
+                st.markdown('<div class="group-label" style="font-size:0.85rem;">類似色</div>', unsafe_allow_html=True)
+                a_cols = st.columns(2)
+                for idx, ac in enumerate(a_cols):
+                    with ac:
+                        swatch = f'<div class="color-swatch" style="background-color:{analogous[idx]}; width:36px; height:36px;"></div>'
+                        st.markdown(f'{swatch}<br><span class="color-code-text" style="font-size:0.8rem;">{analogous[idx]}</span>', unsafe_allow_html=True)
+            opposite = generate_color_group_from_hsv(adj_h, adj_s, adj_v, [180])
+            with cols[3]:
+                st.markdown('<div class="group-label" style="font-size:0.85rem;">反対色</div>', unsafe_allow_html=True)
+                swatch = f'<div class="color-swatch" style="background-color:{opposite[0]}; width:36px; height:36px;"></div>'
+                st.markdown(f'{swatch}<br><span class="color-code-text" style="font-size:0.8rem;">{opposite[0]}</span>', unsafe_allow_html=True)
+            split = generate_color_group_from_hsv(adj_h, adj_s, adj_v, [150, 210])
+            with cols[4]:
+                st.markdown('<div class="group-label" style="font-size:0.85rem;">補色</div>', unsafe_allow_html=True)
+                s_cols = st.columns(2)
+                for idx, sc in enumerate(s_cols):
+                    with sc:
+                        swatch = f'<div class="color-swatch" style="background-color:{split[idx]}; width:36px; height:36px;"></div>'
+                        st.markdown(f'{swatch}<br><span class="color-code-text" style="font-size:0.8rem;">{split[idx]}</span>', unsafe_allow_html=True)
+        else:
+            st.error(f"色 {i+1}: 有効な#RRGGBB形式で入力してください")
+    else:
+        st.info(f"色 {i+1}: カラーコードを入力するとパレットが表示されます")
