@@ -3,7 +3,7 @@ import colorsys
 import re
 
 st.set_page_config(
-    page_title="カラーレットツール",
+    page_title="カラーパレットツール",
     page_icon="🎨",
     layout="centered",
     initial_sidebar_state="collapsed"
@@ -17,7 +17,7 @@ st.markdown("""
     .group-label { font-size: 0.95rem; color: #aaa; margin-bottom: 6px; font-weight: 500; letter-spacing: 0.3px; }
     .input-row { margin-bottom: 0.6rem; }
     hr { margin: 0.6rem 0; opacity: 0.4; }
-    .tip-text { font-size: 1.05rem; color: #bbb; margin-bottom: 0.6rem; line-height: 1.5; }
+    .tip-text { font-size: 1.05rem; color: #000000; margin-bottom: 0.6rem; line-height: 1.5; }
     .stAlert > div { font-size: 0.95rem; }
     .color-code-text { font-size: 0.8rem; font-family: monospace; }
     /* Compact layout: reduce spacing around buttons */
@@ -117,9 +117,9 @@ def display_palette(hex_input, key_prefix):
 st.markdown("<div class='tip-text'>💡 <b>使い方:</b> 類似色(±30°)で統一感、反対色(180°)で強調、スプリットコンプリメンタリ(±150°±210°)でバランスの良い配色に</div>", unsafe_allow_html=True)
 
 # UI
-st.markdown("### 🎨 カラーレット (5色入力)")
+st.markdown("### 🎨 カラーパレット (5色入力)")
 
-input_defaults = ["#FF5733", "#33FF57", "#3357FF", "#FF33A1", "#FFD733"]
+input_defaults = ["#156082", "#E97132", "#196B24", "#0F9ED5", "#A02B93"]
 
 for i in range(5):
     cols = st.columns([2.5, 1.2, 2.5, 1.2, 2.5])
