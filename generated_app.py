@@ -113,6 +113,7 @@ def display_palette(hex_input, key_prefix):
                 swatch = f'<div class="color-swatch" style="background-color:{split[i]}; width:65px; height:65px;"></div>'
                 st.markdown(f'{swatch}<br><span class="color-code-text" style="font-size:0.85rem;">{split[i]}</span>', unsafe_allow_html=True)
 
+st.divider()
 # 使い方アドバイス
 st.markdown("<div class='tip-text'>💡 <b>使い方:</b> 類似色(±30°)で統一感、反対色(180°)で強調、スプリットコンプリメンタリ(±150°±210°)でバランスの良い配色に</div>", unsafe_allow_html=True)
 
